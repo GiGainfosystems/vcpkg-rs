@@ -385,6 +385,22 @@ pub fn find_vcpkg_root(cfg: &Config) -> Result<PathBuf, Error> {
         }
     }
 
+    // find vcpkg.exe in PATH and treat its parent directory as the root.
+    // This handles manifest-mode setups where vcpkg is installed globally but
+    // VCPKG_ROOT is not set.
+    #[cfg(target_os = "windows")]
+    if let Some(path_var) = env::var_os("PATH") {
+        let exe_name = "vcpkg.exe";
+        for dir in env::split_paths(&path_var) {
+            let candidate = dir.join(exe_name);
+            if candidate.exists() {
+                if let Some(root) = candidate.parent() {
+                    return Ok(root.to_path_buf());
+                }
+            }
+        }
+    }
+
     Err(Error::VcpkgNotFound(
         "No vcpkg installation found. Set the VCPKG_ROOT environment \
              variable or run 'vcpkg integrate install'"
